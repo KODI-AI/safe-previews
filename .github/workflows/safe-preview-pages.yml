@@ -1,0 +1,46 @@
+name: safe-preview-pages
+
+# Publishes ONE preview folder from a preview branch to GitHub Pages.
+# Branch preview/<site>/<name>  ->  folder previews/<site>/<name>/  ->  /<site>/<name>/
+# Only that folder ships. The guard refuses secrets, logs and host or live-site config.
+
+on:
+  push:
+    branches:
+      - 'preview/**'
+  workflow_dispatch:
+    inputs:
+      preview_branch:
+        description: 'Preview branch to publish again (preview/<site>/<name>)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: safe-preview-pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the preview branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.preview_branch || github.ref }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Guard and publish the preview folder
+        env:
+          PREVIEW_BRANCH: ${{ inputs.preview_branch || github.ref_name }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node tools/publish-preview.mjs --ref "$PREVIEW_BRANCH" --checkout .

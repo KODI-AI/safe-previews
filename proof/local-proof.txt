@@ -1,0 +1,92 @@
+=== SAFE-PREVIEW-REMOTE-01 local proof ===
+date: 2026-12-19T17:22:28-06:00
+repo: /d/kx-workbench/safe-preview-remote-01
+--- 1. workflow YAML parse (PyYAML) ---
+{
+  "name": "safe-preview-pages",
+  "on": {
+    "push": {
+      "branches": [
+        "preview/**"
+      ]
+    },
+    "workflow_dispatch": {
+      "inputs": {
+        "preview_branch": {
+          "description": "Preview branch to publish again (preview/<site>/<name>)",
+          "required": true,
+          "type": "string"
+        }
+      }
+    }
+  },
+  "permissions": {
+    "contents": "write"
+  },
+  "concurrency": {
+    "group": "safe-preview-pages",
+    "cancel-in-progress": false
+  },
+  "runs_on": "ubuntu-latest",
+  "step_names": [
+    "Check out the preview branch",
+    "Set up Node.js",
+    "Guard and publish the preview folder"
+  ],
+  "uses": [
+    "actions/checkout@v4",
+    "actions/setup-node@v4"
+  ],
+  "run": [
+    "node tools/publish-preview.mjs --ref \"$PREVIEW_BRANCH\" --checkout ."
+  ]
+}
+YAML_PARSE_OK
+--- 2. local tests ---
+✔ branch name maps to one folder and one URL (1.5507ms)
+✔ the sample preview passes the guard (1.2871ms)
+✔ the guard refuses the wrong folder for the branch (0.4518ms)
+✔ guard refuses secrets, logs and host or live-site config (78.8936ms)
+✔ guard requires index.html and allows a real static tree (12.348ms)
+✔ local publish writes only the preview folder and a root index (289.7921ms)
+✔ push-preview pushes a guarded preview branch and refuses a leaky one (1591.771ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2123.1714
+--- 3. sample build to dist ---
+{
+  "ok": true,
+  "mode": "local-out",
+  "branch": "preview/sample-site/demo",
+  "site": "sample-site",
+  "name": "demo",
+  "source": "previews/sample-site/demo",
+  "dist": "D:\\kx-workbench\\safe-preview-remote-01\\dist",
+  "published": "sample-site/demo",
+  "files": 1,
+  "bytes": 846,
+  "url": "https://kodi-ai.github.io/safe-previews/sample-site/demo/"
+}
+--- 4. dist tree ---
+dist/.nojekyll
+dist/index.html
+dist/sample-site/demo/index.html
+--- 5. path and name consistency ---
+CONSISTENCY_OK: branch preview/sample-site/demo -> folder previews/sample-site/demo -> dist/sample-site/demo -> URL https://kodi-ai.github.io/safe-previews/sample-site/demo/
+--- 6. guard CLI on sample and on a refused ref ---
+{
+  "ok": true,
+  "branch": "preview/sample-site/demo",
+  "site": "sample-site",
+  "name": "demo",
+  "folder": "previews/sample-site/demo",
+  "files": 1,
+  "bytes": 846,
+  "url": "https://kodi-ai.github.io/safe-previews/sample-site/demo/"
+}
+GUARD: branch name must match preview/<site>/<name> (lowercase a-z, 0-9, dash): main
