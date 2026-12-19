@@ -2,12 +2,16 @@ name: safe-preview-pages
 
 # Publishes ONE preview folder from a preview branch to GitHub Pages.
 # Branch preview/<site>/<name>  ->  folder previews/<site>/<name>/  ->  /<site>/<name>/
-# Only that folder ships. The guard refuses secrets, logs and host or live-site config.
+# Tools always come from the default branch. The preview branch is checked out as
+# data only (preview-data/) and its code is never run. Only the matched preview
+# folder is copied; the guard refuses secrets, logs and host or live-site config.
 
 on:
   push:
     branches:
       - 'preview/**'
+    paths:
+      - 'previews/**'
   workflow_dispatch:
     inputs:
       preview_branch:
@@ -27,15 +31,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Check out the preview branch
-        uses: actions/checkout@v4
+      - name: Check out trusted tools from the default branch
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 1
+          persist-credentials: false
+          path: tools-src
+
+      - name: Check out the preview branch as data only
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           ref: ${{ inputs.preview_branch || github.ref }}
           fetch-depth: 1
           persist-credentials: false
+          path: preview-data
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
 
@@ -43,4 +56,4 @@ jobs:
         env:
           PREVIEW_BRANCH: ${{ inputs.preview_branch || github.ref_name }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: node tools/publish-preview.mjs --ref "$PREVIEW_BRANCH" --checkout .
+        run: node tools-src/tools/publish-preview.mjs --ref "$PREVIEW_BRANCH" --checkout preview-data

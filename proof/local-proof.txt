@@ -1,6 +1,6 @@
 === SAFE-PREVIEW-REMOTE-01 local proof ===
-date: 2026-12-19T17:22:28-06:00
-repo: /d/kx-workbench/safe-preview-remote-01
+date: 2026-12-19T17:31:11-06:00
+repo: D:/kx-workbench/safe-preview-remote-01
 --- 1. workflow YAML parse (PyYAML) ---
 {
   "name": "safe-preview-pages",
@@ -8,6 +8,9 @@ repo: /d/kx-workbench/safe-preview-remote-01
     "push": {
       "branches": [
         "preview/**"
+      ],
+      "paths": [
+        "previews/**"
       ]
     },
     "workflow_dispatch": {
@@ -29,35 +32,38 @@ repo: /d/kx-workbench/safe-preview-remote-01
   },
   "runs_on": "ubuntu-latest",
   "step_names": [
-    "Check out the preview branch",
+    "Check out trusted tools from the default branch",
+    "Check out the preview branch as data only",
     "Set up Node.js",
     "Guard and publish the preview folder"
   ],
   "uses": [
-    "actions/checkout@v4",
-    "actions/setup-node@v4"
+    "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+    "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+    "actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020"
   ],
   "run": [
-    "node tools/publish-preview.mjs --ref \"$PREVIEW_BRANCH\" --checkout ."
+    "node tools-src/tools/publish-preview.mjs --ref \"$PREVIEW_BRANCH\" --checkout preview-data"
   ]
 }
 YAML_PARSE_OK
 --- 2. local tests ---
-✔ branch name maps to one folder and one URL (1.5507ms)
-✔ the sample preview passes the guard (1.2871ms)
-✔ the guard refuses the wrong folder for the branch (0.4518ms)
-✔ guard refuses secrets, logs and host or live-site config (78.8936ms)
-✔ guard requires index.html and allows a real static tree (12.348ms)
-✔ local publish writes only the preview folder and a root index (289.7921ms)
-✔ push-preview pushes a guarded preview branch and refuses a leaky one (1591.771ms)
-ℹ tests 7
+✔ branch name maps to one folder and one URL (1.4899ms)
+✔ the sample preview passes the guard (1.1702ms)
+✔ the guard refuses the wrong folder for the branch (0.285ms)
+✔ guard refuses secrets, logs and host or live-site config (74.3422ms)
+✔ guard requires index.html and allows a real static tree (12.1069ms)
+✔ local publish writes only the preview folder and a root index (166.205ms)
+✔ push-preview pushes a guarded preview branch and refuses a leaky one (1424.681ms)
+✔ publish-preview push mode writes gh-pages, merges previews, and skips unchanged (4289.4663ms)
+ℹ tests 8
 ℹ suites 0
-ℹ pass 7
+ℹ pass 8
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 2123.1714
+ℹ duration_ms 6063.0502
 --- 3. sample build to dist ---
 {
   "ok": true,
@@ -78,7 +84,7 @@ dist/index.html
 dist/sample-site/demo/index.html
 --- 5. path and name consistency ---
 CONSISTENCY_OK: branch preview/sample-site/demo -> folder previews/sample-site/demo -> dist/sample-site/demo -> URL https://kodi-ai.github.io/safe-previews/sample-site/demo/
---- 6. guard CLI on sample and on a refused ref ---
+--- 6. guard CLI on sample ---
 {
   "ok": true,
   "branch": "preview/sample-site/demo",
@@ -89,4 +95,6 @@ CONSISTENCY_OK: branch preview/sample-site/demo -> folder previews/sample-site/d
   "bytes": 846,
   "url": "https://kodi-ai.github.io/safe-previews/sample-site/demo/"
 }
+--- 7. guard CLI refuses a bad ref ---
 GUARD: branch name must match preview/<site>/<name> (lowercase a-z, 0-9, dash): main
+guard main exit=1 (refused as expected)

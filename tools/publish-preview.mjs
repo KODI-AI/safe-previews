@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // publish-preview.mjs: publish ONE guarded preview folder.
 // Local proof:  node tools/publish-preview.mjs --ref preview/sample-site/demo --checkout . --out dist
-// In Actions:   node tools/publish-preview.mjs --ref "$PREVIEW_BRANCH" --checkout .
-// The Actions path clones the gh-pages branch, replaces <site>/<name>/ with the
+// Local push:   node tools/publish-preview.mjs --ref preview/sample-site/demo --checkout . --remote <bare-repo>
+// In Actions:   node tools/publish-preview.mjs --ref "$PREVIEW_BRANCH" --checkout preview-data
+// The Actions path fetches the gh-pages branch, replaces <site>/<name>/ with the
 // guarded folder, refreshes the root index, commits and pushes with GITHUB_TOKEN.
 
 import fs from 'node:fs';
@@ -80,6 +81,7 @@ function main() {
   const checkout = path.resolve(arg(argv, 'checkout', process.cwd()));
   const repo = arg(argv, 'repo', process.env.GITHUB_REPOSITORY || DEFAULT_REPO);
   const out = arg(argv, 'out', '');
+  const remote = arg(argv, 'remote', '');
   const res = guardPreview({ checkoutDir: checkout, ref });
   if (!res.ok) {
     for (const e of res.errors) console.error(`GUARD: ${e}`);
@@ -98,15 +100,16 @@ function main() {
     return;
   }
   const token = process.env.GITHUB_TOKEN || '';
-  if (!token) {
-    console.error('GITHUB_TOKEN is required to publish to gh-pages (or pass --out <dir> for a local proof)');
+  if (!remote && !token) {
+    console.error('GITHUB_TOKEN is required to publish to gh-pages (or pass --out <dir> or --remote <url|path>)');
     process.exit(1);
   }
+  const fetchUrl = remote || `https://github.com/${repo}.git`;
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'safe-preview-'));
   try {
     git(['init', '-q', '-b', 'gh-pages'], tmp);
-    git(['remote', 'add', 'origin', `https://github.com/${repo}.git`], tmp);
-    const fetched = spawnSync('git', ['fetch', '--depth=1', 'origin', 'gh-pages'], { cwd: tmp, encoding: 'utf8' });
+    git(['remote', 'add', 'origin', fetchUrl], tmp);
+    const fetched = spawnSync('git', ['fetch', 'origin', 'gh-pages'], { cwd: tmp, encoding: 'utf8' });
     if (fetched.status === 0) git(['checkout', '-q', '-B', 'gh-pages', 'FETCH_HEAD'], tmp);
     publishInto(tmp, res);
     git(['add', '-A'], tmp);
@@ -117,8 +120,8 @@ function main() {
     }
     git(['-c', 'user.name=safe-preview-bot', '-c', 'user.email=safe-preview-bot@users.noreply.github.com',
       'commit', '-q', '-m', `preview(${res.target.site}/${res.target.name}): publish ${res.target.branch}`], tmp);
-    const authUrl = `https://x-access-token:${token}@github.com/${repo}.git`;
-    const pushed = spawnSync('git', ['push', '-q', authUrl, 'HEAD:refs/heads/gh-pages'], { cwd: tmp, encoding: 'utf8' });
+    const pushUrl = remote || `https://x-access-token:${token}@github.com/${repo}.git`;
+    const pushed = spawnSync('git', ['push', '-q', pushUrl, 'HEAD:refs/heads/gh-pages'], { cwd: tmp, encoding: 'utf8' });
     if (pushed.status !== 0) {
       throw new Error(`git push failed (${pushed.status}): ${scrub(`${pushed.stdout || ''}${pushed.stderr || ''}`.trim(), [token])}`);
     }

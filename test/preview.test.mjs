@@ -165,3 +165,39 @@ test('push-preview pushes a guarded preview branch and refuses a leaky one', () 
     assert.doesNotMatch(git(bare, ['for-each-ref', '--format=%(refname)']), /leaky/);
   } finally { fs.rmSync(base, { recursive: true, force: true }); }
 });
+
+test('publish-preview push mode writes gh-pages, merges previews, and skips unchanged', () => {
+  const base = tmp('pub');
+  try {
+    const bare = path.join(base, 'remote.git');
+    assert.equal(spawnSync('git', ['init', '--bare', '-q', bare], { encoding: 'utf8' }).status, 0);
+    const r1 = spawnSync(NODE, [path.join(ROOT, 'tools', 'publish-preview.mjs'), '--ref', 'preview/sample-site/demo', '--checkout', ROOT, '--remote', bare], { encoding: 'utf8' });
+    assert.equal(r1.status, 0, r1.stderr || r1.stdout);
+    const i1 = JSON.parse(r1.stdout);
+    assert.equal(i1.mode, 'push');
+    assert.equal(i1.published, 'sample-site/demo');
+    const view = path.join(base, 'view');
+    const c1 = spawnSync('git', ['clone', '-q', '-b', 'gh-pages', bare, view], { encoding: 'utf8' });
+    assert.equal(c1.status, 0, c1.stderr);
+    assert.equal(fs.existsSync(path.join(view, 'sample-site', 'demo', 'index.html')), true);
+    assert.equal(fs.existsSync(path.join(view, '.nojekyll')), true);
+    assert.match(fs.readFileSync(path.join(view, 'index.html'), 'utf8'), /href="\.\/sample-site\/demo\/"/);
+    const work = tmp('pubwork');
+    try {
+      fs.cpSync(SAMPLE, path.join(work, 'previews', 'kosmickiln', 'hero-test'), { recursive: true });
+      const r2 = spawnSync(NODE, [path.join(ROOT, 'tools', 'publish-preview.mjs'), '--ref', 'preview/kosmickiln/hero-test', '--checkout', work, '--remote', bare], { encoding: 'utf8' });
+      assert.equal(r2.status, 0, r2.stderr || r2.stdout);
+      const view2 = path.join(base, 'view2');
+      const c2 = spawnSync('git', ['clone', '-q', '-b', 'gh-pages', bare, view2], { encoding: 'utf8' });
+      assert.equal(c2.status, 0, c2.stderr);
+      assert.equal(fs.existsSync(path.join(view2, 'sample-site', 'demo', 'index.html')), true);
+      assert.equal(fs.existsSync(path.join(view2, 'kosmickiln', 'hero-test', 'index.html')), true);
+      const idx = fs.readFileSync(path.join(view2, 'index.html'), 'utf8');
+      assert.match(idx, /href="\.\/kosmickiln\/hero-test\/"/);
+      assert.match(idx, /href="\.\/sample-site\/demo\/"/);
+      const r3 = spawnSync(NODE, [path.join(ROOT, 'tools', 'publish-preview.mjs'), '--ref', 'preview/kosmickiln/hero-test', '--checkout', work, '--remote', bare], { encoding: 'utf8' });
+      assert.equal(r3.status, 0, r3.stderr || r3.stdout);
+      assert.equal(JSON.parse(r3.stdout).changed, false);
+    } finally { fs.rmSync(work, { recursive: true, force: true }); }
+  } finally { fs.rmSync(base, { recursive: true, force: true }); }
+});

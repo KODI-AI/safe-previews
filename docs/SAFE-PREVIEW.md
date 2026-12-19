@@ -53,7 +53,8 @@ gh-pages (written by the workflow)
 - Refused folders: `.git`, `.github`, `node_modules`, `.venv`, `venv`. Symlinks are refused.
 - Refused content in text files: GitHub tokens (`ghp_`/`gho_`/`ghs_`/`ghu_`/`ghr_`/`github_pat_`), private key blocks, AWS keys (`AKIA...`), Google API keys (`AIza...`), Slack tokens (`xox...`), Anthropic keys (`sk-ant-...`).
 - Limits: 300 files, 15 MB per file, 25 MB total.
-- Workflow: triggers only on push to `preview/**` (plus manual re-run of one preview branch). No `pull_request` trigger. `permissions: contents: write` only. `actions/checkout` runs with `persist-credentials: false`. One concurrency group so two publishes never race on `gh-pages`.
+- Workflow triggers: push to `preview/**` with changes under `previews/**`, plus a manual re-run of one preview branch. No `pull_request` trigger. `permissions: contents: write` only. One concurrency group so two publishes never race on `gh-pages`.
+- Trust boundary: the workflow checks out the default branch for tools and runs `tools-src/tools/publish-preview.mjs` from there. The preview branch is checked out into `preview-data/` as data only, with `persist-credentials: false`, and its code is never run. Only `previews/<site>/<name>/` is copied. Actions are pinned to commit SHAs: `actions/checkout` v4.2.2 and `actions/setup-node` v4.4.0.
 
 ## Agent access
 
@@ -70,7 +71,7 @@ gh-pages (written by the workflow)
 
 ## Local proof
 
-See `proof/local-proof.txt`: workflow YAML parses; guard/sample/URL/push tests pass (`node --test test/preview.test.mjs`); the sample builds to `dist/` with `sample-site/demo/index.html`, root `index.html` and `.nojekyll`.
+See `proof/local-proof.txt`: workflow YAML parses; guard, URL, local build, agent push, and gh-pages push-mode (create, merge, unchanged skip) tests pass (`node --test test/preview.test.mjs`); the sample builds to `dist/` with `sample-site/demo/index.html`, root `index.html` and `.nojekyll`.
 
 ## Steps only Youni can do
 
@@ -131,7 +132,9 @@ node "C:/Users/Youni/AI MAIN HUB/Freebuff-Memory/mem/fb208.cjs" vault set-secret
 The second command opens a masked prompt; paste the token there.
 (If the MCP `manage vault` door refuses with `TAINT_CONFIRM_REQUIRED`, run the CLI above in your own terminal.)
 
-### 6. Optional hardening
+### 6. Branch rules (recommended)
 
-- Repo -> Settings -> Rules -> New ruleset -> target `main` and `gh-pages`: block branch removal and force pushes.
+The fine-grained PAT is yours: it has write access to this whole repo, and GitHub cannot tell it apart from you. The helpers and the workflow only touch `preview/**` branches and `gh-pages`, and the workflow never runs code from a preview branch.
+- Repo -> Settings -> Rules -> New ruleset -> target `main` and `gh-pages`: block branch removal and force pushes, then Save.
+- Hard isolation (optional): create a separate GitHub bot account, add it to `KODI-AI/safe-previews` as a collaborator with Write role, create the fine-grained PAT on that account, and add a ruleset rule that restricts updates on `main` and `gh-pages` with bypass for Repository admin only. Then the token cannot push `main` or `gh-pages` even by mistake.
 - Remove a stale preview: remove its branch, then rebuild `gh-pages` without `<site>/<name>/` (or edit `gh-pages` by hand).

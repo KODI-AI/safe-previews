@@ -74,8 +74,9 @@ export function guardPreview({ checkoutDir, ref, limits = LIMITS }) {
   }
   const files = [];
   let bytes = 0;
+  let over = false;
   const walk = (abs, rel) => {
-    if (errors.length >= 50) return;
+    if (errors.length >= 50 || over) return;
     const entries = fs.readdirSync(abs, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
     for (const ent of entries) {
       const childAbs = path.join(abs, ent.name);
@@ -95,8 +96,8 @@ export function guardPreview({ checkoutDir, ref, limits = LIMITS }) {
       if (lst.size > limits.maxFileBytes) { errors.push(`${childRel}: ${lst.size} bytes is over the per-file limit`); continue; }
       files.push(childRel);
       bytes += lst.size;
-      if (files.length > limits.maxFiles) { errors.push(`more than ${limits.maxFiles} files`); return; }
-      if (bytes > limits.maxTotalBytes) { errors.push(`more than ${limits.maxTotalBytes} bytes in total`); return; }
+      if (files.length > limits.maxFiles) { over = true; errors.push(`more than ${limits.maxFiles} files`); return; }
+      if (bytes > limits.maxTotalBytes) { over = true; errors.push(`more than ${limits.maxTotalBytes} bytes in total`); return; }
       if (TEXT_EXT.has(ext)) {
         const text = fs.readFileSync(childAbs, 'utf8');
         for (const [label, re] of SECRET_PATTERNS) {

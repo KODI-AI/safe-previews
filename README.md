@@ -37,7 +37,7 @@ Push again to the same branch to update the same URL.
 
 ## Files
 
-- `.github/workflows/safe-preview-pages.yml` - on push to `preview/**`: guard, then publish to `gh-pages`
+- `.github/workflows/safe-preview-pages.yml` - on push to `preview/**` (paths `previews/**`): checks out tools from `main`, guards the preview folder, publishes to `gh-pages`
 - `tools/preview-guard.mjs` - the allowlist and secret/config rules
 - `tools/publish-preview.mjs` - Actions side: copy the guarded folder to `gh-pages/<site>/<name>/`, refresh index, push
 - `tools/push-preview.mjs` - agent side: guard + push the preview branch with the vault token
