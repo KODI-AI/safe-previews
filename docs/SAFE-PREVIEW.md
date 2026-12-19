@@ -75,7 +75,7 @@ See `proof/local-proof.txt`: workflow YAML parses; guard, URL, local build, agen
 
 ## Steps only Youni can do
 
-The workbench repo is `D:/kx-workbench/safe-preview-remote-01` (branch `kx/safe-preview-remote-01`, plus local `main` at the same commit). Nothing has been pushed.
+The workbench repo is `D:/kx-workbench/safe-preview-remote-01` (branches `main` and `kx/safe-preview-remote-01` at the same commit; local `preview/sample-site/demo` is one commit on top of `main` for the sample preview). Nothing has been pushed.
 
 ### 1. Create the repo and make the first push
 
